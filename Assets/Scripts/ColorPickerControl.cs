@@ -151,20 +151,16 @@ public class ColorPickerControl : MonoBehaviour
         targetMaterial = mat;
     }
 
-    /// <summary>
-    /// Apply a hex color by feeding it through the same path as manual hex input.
-    /// </summary>
+    
     public void ApplyHexColor(string hex)
     {
         if (string.IsNullOrEmpty(hex)) return;
 
-        // Strip the # if present — OnTextInput expects raw hex (no #)
         if (hex.StartsWith("#"))
             hex = hex.Substring(1);
 
         if (hex.Length < 6) return;
 
-        // Feed it through the exact same path as manual typing
         hexInputField.text = hex;
         OnTextInput();
 

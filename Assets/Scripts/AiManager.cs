@@ -5,7 +5,7 @@ using UnityEngine.Networking;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.IO;
-using System.Diagnostics;
+//using System.Diagnostics;
 
 public class GeminiAIManager : MonoBehaviour
 {
@@ -23,6 +23,11 @@ public class GeminiAIManager : MonoBehaviour
 
     bool apiKeyFound = false;
 
+    private void Start()
+    {
+        LoadApiKey();
+    }
+
     void LoadApiKey()
     {
         string projectRootPath = Directory.GetParent(Application.dataPath).FullName;
@@ -31,10 +36,11 @@ public class GeminiAIManager : MonoBehaviour
         if (File.Exists(fullPath))
         {
             string keyContent = File.ReadAllText(fullPath).Trim();
-            
-            if (apiKeyField != null)
+
+            apiKey = keyContent;
+            if (apiKey != null)
             {
-                apiKeyField.text = keyContent;
+                apiKey = keyContent;
             }
             
             Debug.Log("Key loaded successfully.");
@@ -50,7 +56,7 @@ public class GeminiAIManager : MonoBehaviour
     {
         if(!apiKeyFound)
         {
-            return;
+            yield break;
         }
         string spawnDataJson = spawnDataAsset != null ? spawnDataAsset.text : "{}";
         string prompt = BuildPrompt(style, spawnDataJson);
@@ -85,6 +91,7 @@ public class GeminiAIManager : MonoBehaviour
         if (request.result != UnityWebRequest.Result.Success)
         {
             Debug.LogError("OpenRouter HTTP Error: " + request.error + "\nResponse: " + request.downloadHandler?.text);
+            callback?.Invoke(null);
             yield break;
         }
 
@@ -94,20 +101,19 @@ public class GeminiAIManager : MonoBehaviour
         if (string.IsNullOrEmpty(extracted))
         {
             Debug.LogError("Failed to extract text from OpenRouter response:\n" + responseText);
+            callback?.Invoke(null);
             yield break;
         }
 
         callback?.Invoke(extracted);
     }
 
-    /// <summary>
-    /// Separate API call for wall color generation. Takes a user description and returns a hex code.
-    /// </summary>
+    
     public IEnumerator GenerateColor(string userDescription, System.Action<string> callback)
     {
         if(!apiKeyFound)
         {
-            return;
+            yield break;
         }
 
         string prompt = "You are a color expert for interior design.\n\n" +
@@ -169,15 +175,12 @@ public class GeminiAIManager : MonoBehaviour
         callback?.Invoke(extracted);
     }
 
-    /// <summary>
-    /// Parses the OpenAI-compatible response to extract the generated text.
-    /// The text lives at: choices[0].message.content
-    /// </summary>
+    
     string ExtractGeneratedText(string rawResponse)
     {
         if(!apiKeyFound)
         {
-            return;
+            return null;
         }
 
         try

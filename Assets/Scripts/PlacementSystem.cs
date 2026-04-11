@@ -14,7 +14,6 @@ public class PlacableObjects
     public GameObject placableObject;
     public GameObject placableObjectPreview;
     public SpawnPoints spawnPoints;
-    [Tooltip("Enable for paintings/wall-mounted items. Uses wall raycast instead of floor.")]
     public bool isWallItem = false;
 }
 
@@ -55,18 +54,13 @@ public class PlacementSystem : MonoBehaviour
     [SerializeField] float raycastHeight;
     [SerializeField] float raycastDistance;
 
-    // ===== Wall Placement (Paintings) =====
     [Header("Wall Placement")]
-    [Tooltip("Layer mask for wall surfaces (used when placing paintings).")]
     [SerializeField] LayerMask wallPlacementLayerMask;
 
-    [Tooltip("Max raycast distance from camera to wall.")]
     [SerializeField] float wallRaycastDistance = 50f;
 
-    [Tooltip("Small offset away from wall to prevent z-fighting.")]
     [SerializeField] float wallOffset = 0.8f;
 
-    /// <summary>True when the current item being placed is a wall item (painting).</summary>
     [HideInInspector] public bool isWallPlacementMode = false;
 
     private Quaternion currentWallRotation = Quaternion.identity;
@@ -74,23 +68,17 @@ public class PlacementSystem : MonoBehaviour
     private GameObject previewObject = null;
     private Vector3 currentPlacementPos = Vector3.zero;
     public bool inPlacementMode = false;
-    private bool skipNextClick = false;  // prevents the UI button click from also placing the object
+    private bool skipNextClick = false;  
 
-    // ===== Manual Rotation (E/Q keys) =====
     [Header("Placement Rotation")]
-    [Tooltip("Rotation speed in degrees per second when holding E/Q.")]
     [SerializeField] float rotationSpeed = 90f;
     private float currentYRotation = 0f;
 
-    // ===== Placement Validation (Collision Check) =====
     [Header("Placement Validation")]
-    [Tooltip("Color applied to preview materials when placement is invalid (overlapping).")]
     [SerializeField] Color invalidPlacementColor = new Color(1f, 0.2f, 0.2f, 0.5f);
 
-    [Tooltip("Layers that count as obstacles for overlap detection.")]
     [SerializeField] LayerMask overlapCheckLayerMask;
 
-    [Tooltip("Fired when user tries to place at an invalid (overlapping) position.")]
     public UnityEvent onInvalidPlacement;
 
     private bool isValidPlacement = true;
@@ -122,7 +110,6 @@ public class PlacementSystem : MonoBehaviour
             }
             else
             {
-                // E/Q rotation for furniture (not paintings)
                 if (Input.GetKey(KeyCode.E))
                     currentYRotation += rotationSpeed * Time.deltaTime;
                 if (Input.GetKey(KeyCode.Q))
@@ -133,18 +120,15 @@ public class PlacementSystem : MonoBehaviour
 
             if (Input.GetMouseButtonDown(0))
             {
-                // Skip the first click after entering placement mode (it's the UI button press)
                 if (skipNextClick)
                 {
                     skipNextClick = false;
                     return;
                 }
 
-                // Don't place if clicking on UI elements
                 if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                     return;
 
-                // Block placement if position is invalid
                 if (!isValidPlacement)
                 {
                     Debug.LogWarning("[PlacementSystem] Invalid placement — object is overlapping!");
@@ -156,7 +140,6 @@ public class PlacementSystem : MonoBehaviour
                 PlaceObject();
             }
 
-            // Check for overlaps after positioning the preview
             if (previewObject != null && !isWallPlacementMode)
                 CheckPlacementValidity();
         }
@@ -170,7 +153,6 @@ public class PlacementSystem : MonoBehaviour
 
     private void UpdateCurrentPlacementPos()
     {
-        // Preview is on Ignore Raycast layer, so the downward ray won't hit it
         Vector3 camFwd = new Vector3(playerCam.transform.forward.x, 0f, playerCam.transform.forward.z);
         camFwd.Normalize();
 
@@ -201,7 +183,6 @@ public class PlacementSystem : MonoBehaviour
 
         Instantiate(placableObjectPrefab, currentPlacementPos, rotation, transform);
 
-        // Successful placement — don't respawn the original in ExitPlacementMode
         isInMovePlacementMode = false;
         
         ExitPlacementMode();
@@ -211,17 +192,14 @@ public class PlacementSystem : MonoBehaviour
     {
         placementModeInstructionsUi.SetActive(true);
 
-        // If not in move mode, start rotation from camera direction
         if (!isInMovePlacementMode)
             currentYRotation = playerCam.transform.eulerAngles.y;
 
         Quaternion rotation = Quaternion.Euler(0f, currentYRotation, 0f);
         previewObject = Instantiate(previewObjectPrefab, currentPlacementPos, rotation, transform);
 
-        // Set preview to Ignore Raycast layer so floor/wall raycasts pass through it
         SetLayerRecursively(previewObject, LayerMask.NameToLayer("Ignore Raycast"));
 
-        // Cache original materials for color swapping during validation
         CachePreviewMaterials();
 
         isValidPlacement = true;
@@ -250,20 +228,14 @@ public class PlacementSystem : MonoBehaviour
         placementModeInstructionsUi.SetActive(false);
     }
 
-    // ===== Placement Validation Helpers =====
-
-    /// <summary>
-    /// Uses Physics.OverlapBox on the preview's combined bounds to detect overlap with obstacles.
-    /// Updates isValidPlacement and swaps preview material colors accordingly.
-    /// </summary>
+    
     private void CheckPlacementValidity()
     {
         Bounds bounds = GetCombinedBounds(previewObject);
 
-        // OverlapBox uses half-extents. Ignore Raycast layer (preview) won't be in overlapCheckLayerMask.
         Collider[] overlaps = Physics.OverlapBox(
             bounds.center,
-            bounds.extents * 0.9f,  // slightly shrink to avoid false positives at edges
+            bounds.extents * 0.9f,  
             previewObject.transform.rotation,
             overlapCheckLayerMask
         );
@@ -271,7 +243,6 @@ public class PlacementSystem : MonoBehaviour
         bool wasValid = isValidPlacement;
         isValidPlacement = overlaps.Length == 0;
 
-        // Only update materials when validity state changes
         if (isValidPlacement != wasValid)
         {
             if (!isValidPlacement)
@@ -281,9 +252,7 @@ public class PlacementSystem : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Caches all materials on the preview's renderers so we can swap and restore colors.
-    /// </summary>
+    
     private void CachePreviewMaterials()
     {
         cachedPreviewMaterials.Clear();
@@ -314,9 +283,7 @@ public class PlacementSystem : MonoBehaviour
             cachedPreviewMaterials[i].color = cachedOriginalColors[i];
     }
 
-    /// <summary>
-    /// Gets the combined world-space bounds of all renderers on the object.
-    /// </summary>
+   
     private Bounds GetCombinedBounds(GameObject obj)
     {
         Renderer[] renderers = obj.GetComponentsInChildren<Renderer>();
@@ -330,9 +297,7 @@ public class PlacementSystem : MonoBehaviour
         return bounds;
     }
 
-    /// <summary>
-    /// Recursively sets the layer on a GameObject and all its children.
-    /// </summary>
+    
     private void SetLayerRecursively(GameObject obj, int layer)
     {
         obj.layer = layer;
@@ -340,12 +305,7 @@ public class PlacementSystem : MonoBehaviour
             SetLayerRecursively(child.gameObject, layer);
     }
 
-    // ===== Wall Placement Position Update =====
-
-    /// <summary>
-    /// Raycasts from camera through the mouse onto walls.
-    /// Positions the preview on the wall surface and rotates it to face outward along the wall normal.
-    /// </summary>
+    
     private void UpdateWallPlacementPos()
     {
         Ray ray = playerCam.ScreenPointToRay(Input.mousePosition);
@@ -353,10 +313,8 @@ public class PlacementSystem : MonoBehaviour
 
         if (Physics.Raycast(ray, out hitInfo, wallRaycastDistance, wallPlacementLayerMask))
         {
-            // Position on wall surface + small offset to prevent z-fighting
             currentPlacementPos = hitInfo.point + hitInfo.normal * wallOffset;
 
-            // Rotate so the painting's forward faces outward along the wall normal
             currentWallRotation = Quaternion.LookRotation(hitInfo.normal, Vector3.up);
 
             previewObject.transform.position = currentPlacementPos;
@@ -425,7 +383,6 @@ public class PlacementSystem : MonoBehaviour
         Debug.Log("Spawn data exported to: " + path);
     }
 
-    // ===== Move After Placement =====
 
     [Header("Move After Placement")]
     [Tooltip("The options UI panel (RectTransform) that spawns when right-clicking a placed object.")]
@@ -441,24 +398,17 @@ public class PlacementSystem : MonoBehaviour
     [SerializeField] private PlacedObject selectedPlacedObject;
     [SerializeField] private TransformInfo selectedTransformInfo = new TransformInfo();
 
-    /// <summary>
-    /// Whether a placed object is currently selected.
-    /// </summary>
+    
     public bool HasSelection => selectedPlacedObject != null;
 
-    /// <summary>
-    /// The currently selected PlacedObject (null if none).
-    /// </summary>
+   
     public PlacedObject SelectedPlacedObject => selectedPlacedObject;
 
-    /// <summary>
-    /// Cached position and rotation of the selected object at click time.
-    /// </summary>
+    
     public TransformInfo SelectedTransformInfo => selectedTransformInfo;
 
     private void LateUpdate()
     {
-        // Only process right-click selection when NOT in placement mode
         if (inPlacementMode)
             return;
 
@@ -468,10 +418,7 @@ public class PlacementSystem : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Raycasts from the camera through the mouse position.
-    /// If a PlacedObject is hit, selects it and shows the options UI.
-    /// </summary>
+    
     private void TrySelectPlacedObject()
     {
         Ray ray = playerCam.ScreenPointToRay(Input.mousePosition);
@@ -481,7 +428,6 @@ public class PlacementSystem : MonoBehaviour
         {
             PlacedObject placed = hit.collider.GetComponent<PlacedObject>();
 
-            // Also check parent in case collider is on a child mesh
             if (placed == null)
                 placed = hit.collider.GetComponentInParent<PlacedObject>();
 
@@ -492,18 +438,14 @@ public class PlacementSystem : MonoBehaviour
             }
         }
 
-        // Clicked on nothing valid — dismiss any open UI
         DeselectPlacedObject();
     }
 
-    /// <summary>
-    /// Selects the given PlacedObject, caches its transform, and shows the options UI at the hit point.
-    /// </summary>
+    
     private void SelectPlacedObject(PlacedObject placed, Vector3 hitWorldPoint)
     {
         selectedPlacedObject = placed;
 
-        // Cache position and rotation at selection time
         selectedTransformInfo.pos = placed.transform.position;
         selectedTransformInfo.rot = placed.transform.eulerAngles;
 
@@ -515,9 +457,7 @@ public class PlacementSystem : MonoBehaviour
         previewObjectPrefab = GetPlacableByIndex(selectedPlacedObject.index1, selectedPlacedObject.index2).placableObjectPreview;
     }
 
-    /// <summary>
-    /// Clears the current selection and hides the options UI.
-    /// </summary>
+    
     public void DeselectPlacedObject()
     {
         if (selectedPlacedObject == null)
@@ -535,10 +475,7 @@ public class PlacementSystem : MonoBehaviour
         ExitPlacementMode();
     }
 
-    /// <summary>
-    /// Shows the options UI at the screen-space position corresponding to the given world point
-    /// (same pattern as ColorDockBehaviour.EnableColorDock).
-    /// </summary>
+    
     private void EnableObjectOptionsUI(Vector3 worldPoint)
     {
         if (objectOptionsUI == null)
@@ -556,9 +493,7 @@ public class PlacementSystem : MonoBehaviour
         Movement.enableCamInput = false;
     }
 
-    /// <summary>
-    /// Hides the options UI and re-enables camera input.
-    /// </summary>
+    
     public void DisableObjectOptionsUI()
     {
         if (objectOptionsUI != null && objectOptionsUI.gameObject.activeSelf)
@@ -569,15 +504,8 @@ public class PlacementSystem : MonoBehaviour
         
     }
 
-    // ===== Fetch Placable Object & Preview =====
 
-    /// <summary>
-    /// Fetches placableObject and placableObjectPreview by index.
-    /// You need:
-    ///   - categoryIndex : index into decorCategories list       (e.g. 0 = first category)
-    ///   - objectIndex   : index into that category's placableObjects list (e.g. 2 = third item)
-    /// Returns (null, null) if indices are out of range.
-    /// </summary>
+   
     public (GameObject placableObject, GameObject placableObjectPreview) GetPlacableByIndex(int categoryIndex, int objectIndex)
     {
         if (categoryIndex < 0 || categoryIndex >= decorCategories.Count)
@@ -598,16 +526,7 @@ public class PlacementSystem : MonoBehaviour
         return (entry.placableObject, entry.placableObjectPreview);
     }
 
-    /// <summary>
-    /// Button-friendly helper — pass a single int where:
-    ///   tens  digit = categoryIndex  (0–9)
-    ///   units digit = objectIndex    (0–9)
-    ///
-    /// Examples:
-    ///   4  → category 0, object 4   (Unity strips the leading 0 from "04", but 4/10=0, 4%10=4 ✓)
-    ///   23 → category 2, object 3
-    ///   30 → category 3, object 0
-    /// </summary>
+    
     public void GetPlacableIndexButtonHelper(int cumulativeIndex)
     {
         int categoryIndex = cumulativeIndex / 10;
@@ -623,20 +542,13 @@ public class PlacementSystem : MonoBehaviour
         placableObjectPrefab = prefab;
         previewObjectPrefab  = preview;
 
-        // Check if this item is marked as a wall item
         var entry = decorCategories[categoryIndex].placableObjects[objectIndex];
         isWallPlacementMode = entry.isWallItem;
 
         Invoke("EnterPlacementMode", 0.1f);
     }
 
-    /// <summary>
-    /// Fetches placableObject and placableObjectPreview by name.
-    /// You need:
-    ///   - categoryName : the category string  (e.g. "Minimalistic")
-    ///   - objectName   : the object name       (e.g. "Sofa")
-    /// Returns (null, null) if no match is found.
-    /// </summary>
+    
     public (GameObject placableObject, GameObject placableObjectPreview) GetPlacableByName(string categoryName, string objectName)
     {
         foreach (var category in decorCategories)
@@ -665,17 +577,37 @@ public class PlacementSystem : MonoBehaviour
 
         cacheLastModifiedObj = GetPlacableByIndex(i1, i2).placableObject;
 
-        // Preserve wall placement mode if the item is a wall item
         var entry = decorCategories[i1].placableObjects[i2];
         isWallPlacementMode = entry.isWallItem;
 
-        // Carry over the existing object's Y rotation so the preview starts at the same angle
         currentYRotation = selectedPlacedObject.transform.eulerAngles.y;
 
         Destroy(selectedPlacedObject.gameObject, 0.1f);
 
         isInMovePlacementMode = true;
         EnterPlacementMode();
+    }
+
+    public void DeleteSelectedObject()
+    {
+        if (selectedPlacedObject == null)
+        {
+            Debug.LogWarning("[PlacementSystem] DeleteSelectedObject called but nothing is selected.");
+            return;
+        }
+
+        Debug.Log($"[PlacementSystem] Deleting: {selectedPlacedObject.gameObject.name}");
+
+        Destroy(selectedPlacedObject.gameObject);
+
+        selectedPlacedObject = null;
+        selectedTransformInfo.pos = Vector3.zero;
+        selectedTransformInfo.rot = Vector3.zero;
+
+        placableObjectPrefab = null;
+        previewObjectPrefab = null;
+
+        DisableObjectOptionsUI();
     }
 }
 

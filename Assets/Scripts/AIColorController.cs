@@ -21,10 +21,7 @@ public class AIColorController : MonoBehaviour
     private bool responseReceived = false;
     private Coroutine timeoutCoroutine;
 
-    /// <summary>
-    /// Call this from a UI button. Reads the input field text,
-    /// sends it to the AI, and applies the returned hex color.
-    /// </summary>
+    
     public void GenerateColorFromInput()
     {
         if (colorInputField == null || aiManager == null)

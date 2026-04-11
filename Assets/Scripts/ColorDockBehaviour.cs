@@ -38,17 +38,14 @@ public class ColorDockBehaviour : MonoBehaviour
             if (!isPoitingAtWall)
                 return;
 
-            // If a placed object is closer than the wall, let PlacementSystem handle the right-click instead
             RaycastHit objHit;
             if (Physics.Raycast(ray, out objHit, hit.distance, placedObjectLayer))
             {
-                // A placed object is in front of the wall — don't show wall styling UI
                 return;
             }
 
             EnableColorDock(hit.point);
             selectedWallMat = hit.collider.gameObject.GetComponent<Renderer>().material;
-            //colorPickerObj.GetComponent<ColorPickerControl>().SetTargetMaterial(selectedWallMat);
         }
     }
 

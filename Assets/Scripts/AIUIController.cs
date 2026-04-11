@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using Newtonsoft.Json;
 using TMPro;
 using System.Collections;
@@ -17,10 +17,12 @@ public class AIUIController : MonoBehaviour
     [SerializeField] private Material rightWall;
 
     [Header("Timeout")]
-    [SerializeField] float timeoutDuration = 90f;
+    [SerializeField] float timeoutDuration = 180f;
 
     private bool responseReceived = false;
     private Coroutine timeoutCoroutine;
+    private int currentRequestId = 0;
+    private Coroutine activeRequestCoroutine;
 
     public void GenerateRegal() => Generate("Regal");
     public void GenerateMinimal() => Generate("Minimalistic");
@@ -29,41 +31,54 @@ public class AIUIController : MonoBehaviour
 
     void Generate(string style)
     {
-        responseReceived = false;
-        StartCoroutine(gemini.GenerateLayout(style, OnResponse));
-        EnableLoadingUi();
+        CancelActiveRequest();
 
-        // Start 90-second timeout
-        if (timeoutCoroutine != null)
-            StopCoroutine(timeoutCoroutine);
-        timeoutCoroutine = StartCoroutine(TimeoutCoroutine());
+        responseReceived = false;
+        int requestId = ++currentRequestId;
+
+        activeRequestCoroutine = StartCoroutine(
+            gemini.GenerateLayout(style, json => OnResponse(json, requestId))
+        );
+
+        EnableLoadingUi();
+        timeoutCoroutine = StartCoroutine(TimeoutCoroutine(requestId));
     }
 
-    IEnumerator TimeoutCoroutine()
+    IEnumerator TimeoutCoroutine(int requestId)
     {
         yield return new WaitForSeconds(timeoutDuration);
+
+        if (requestId != currentRequestId)
+            yield break;
 
         if (!responseReceived)
         {
             Debug.LogError("[AIUIController] AI generation timed out after " + timeoutDuration + " seconds.");
-            DisableLoadingUi();
-            ErrorTextUi.SetActive(true);
-            Invoke("DisableErrorMessage", 4f);
-            Movement.enableCamInput = true;
+            CancelActiveRequest();
+            ShowError();
         }
     }
 
-    void OnResponse(string json)
+    void OnResponse(string json, int requestId)
     {
-        responseReceived = true;
-
-        if (timeoutCoroutine != null)
+        if (requestId != currentRequestId)
         {
-            StopCoroutine(timeoutCoroutine);
-            timeoutCoroutine = null;
+            Debug.LogWarning("[AIUIController] Ignoring stale AI response from request #" + requestId +
+                             " (current is #" + currentRequestId + ")");
+            return;
         }
 
+        responseReceived = true;
+        StopTimeout();
         DisableLoadingUi();
+
+        if (string.IsNullOrEmpty(json))
+        {
+            Debug.LogError("[AIUIController] AI returned null or empty response.");
+            ShowError();
+            return;
+        }
+
         Debug.Log("AI RAW: " + json);
 
         try
@@ -73,8 +88,7 @@ public class AIUIController : MonoBehaviour
             if (response == null || response.placements == null)
             {
                 Debug.LogError("Failed to deserialize AI response - result was null");
-                ErrorTextUi.SetActive(true);
-                Invoke("DisableErrorMessage", 4f);
+                ShowError();
                 return;
             }
 
@@ -84,12 +98,43 @@ public class AIUIController : MonoBehaviour
         catch (JsonException ex)
         {
             Debug.LogError("JSON parse error: " + ex.Message + "\nRaw JSON: " + json);
-            ErrorTextUi.SetActive(true);
-            Invoke("DisableErrorMessage", 4f);
+            ShowError();
+            return;
         }
 
         Movement.enableCamInput = true;
         viewManager.DisableFurnitureDock();
+    }
+
+    void CancelActiveRequest()
+    {
+        currentRequestId++;
+
+        if (activeRequestCoroutine != null)
+        {
+            StopCoroutine(activeRequestCoroutine);
+            activeRequestCoroutine = null;
+        }
+
+        StopTimeout();
+        DisableLoadingUi();
+    }
+
+    void StopTimeout()
+    {
+        if (timeoutCoroutine != null)
+        {
+            StopCoroutine(timeoutCoroutine);
+            timeoutCoroutine = null;
+        }
+    }
+
+    void ShowError()
+    {
+        DisableLoadingUi();
+        ErrorTextUi.SetActive(true);
+        Invoke("DisableErrorMessage", 4f);
+        Movement.enableCamInput = true;
     }
 
     void ApplyWallColors(WallColors colors)
