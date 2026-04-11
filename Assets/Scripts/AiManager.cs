@@ -4,6 +4,8 @@ using UnityEngine;
 using UnityEngine.Networking;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.IO;
+using System.Diagnostics;
 
 public class GeminiAIManager : MonoBehaviour
 {
@@ -17,8 +19,39 @@ public class GeminiAIManager : MonoBehaviour
 
     private const string API_URL = "https://openrouter.ai/api/v1/chat/completions";
 
+    private string fileName = "ApiKey.txt";
+
+    bool apiKeyFound = false;
+
+    void LoadApiKey()
+    {
+        string projectRootPath = Directory.GetParent(Application.dataPath).FullName;
+        string fullPath = Path.Combine(projectRootPath, fileName);
+
+        if (File.Exists(fullPath))
+        {
+            string keyContent = File.ReadAllText(fullPath).Trim();
+            
+            if (apiKeyField != null)
+            {
+                apiKeyField.text = keyContent;
+            }
+            
+            Debug.Log("Key loaded successfully.");
+            apiKeyFound = true;
+        }
+        else
+        {
+            Debug.LogError("ApiKey.txt could not be found at: " + fullPath);
+        }
+    }
+
     public IEnumerator GenerateLayout(string style, System.Action<string> callback)
     {
+        if(!apiKeyFound)
+        {
+            return;
+        }
         string spawnDataJson = spawnDataAsset != null ? spawnDataAsset.text : "{}";
         string prompt = BuildPrompt(style, spawnDataJson);
 
@@ -72,6 +105,11 @@ public class GeminiAIManager : MonoBehaviour
     /// </summary>
     public IEnumerator GenerateColor(string userDescription, System.Action<string> callback)
     {
+        if(!apiKeyFound)
+        {
+            return;
+        }
+
         string prompt = "You are a color expert for interior design.\n\n" +
             "The user describes what wall color they want. Return ONLY a single hex color code (e.g. #2E2E2E) that best matches their description. No explanation, no extra text, just the hex code.\n\n" +
             "User says: " + userDescription;
@@ -137,6 +175,11 @@ public class GeminiAIManager : MonoBehaviour
     /// </summary>
     string ExtractGeneratedText(string rawResponse)
     {
+        if(!apiKeyFound)
+        {
+            return;
+        }
+
         try
         {
             JObject response = JObject.Parse(rawResponse);
